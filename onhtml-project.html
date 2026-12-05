@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>onHTML Project</title>
+  <style>
+    /* ==========================================
+       NEXUS — APPARENCE GÉNÉRALE
+       ========================================== */
+    
+    /* Définit la police, le fond et la couleur du texte */
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #101827;
+      color: white;
+    }
+    
+    /* ==========================================
+       TITRE PRINCIPAL
+       ========================================== */
+    
+    /* Centre le titre NEXUS et définit sa taille et sa couleur */
+    h1 {
+      text-align: center;
+      font-size: 100px;
+      color: #38bdf8;
+    }
+    
+    /* ==========================================
+       BOUTONS
+       ========================================== */
+    
+    /* Définit l'apparence de tous les boutons */
+    button {
+      background-color: #2563eb;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    
+    /* Change la couleur du bouton quand on passe dessus */
+    button:hover {
+      background-color: #1d4ed8;
+    }
+    
+    /* ==========================================
+       TITRES SECONDAIRES
+       ========================================== */
+    
+    /* Ajoute une ligne bleue sous les titres h2 */
+    h2 {
+      border-bottom: 2px solid #38bdf8;
+      padding-bottom: 8px;
+      margin-top: 30px;
+    }
+    
+    /* ==========================================
+       PARAGRAPHES ET INFORMATIONS
+       ========================================== */
+    
+    /* Donne un fond sombre et des coins arrondis aux paragraphes */
+    p {
+      background-color: #1e293b;
+      padding: 10px;
+      border-radius: 6px;
+    }
+    
+    /* Ajoute un espace autour de toute la page */
+    body {
+      padding: 20px;
+    }
+    
+    /* ==========================================
+       ADAPTATION AUX TÉLÉPHONES
+       ========================================== */
+    
+    /* Ces règles s'activent lorsque l'écran fait 600 pixels
+       de largeur ou moins */
+    @media (max-width: 600px) {
+    
+      /* Réduit les marges sur petit écran */
+      body {
+        padding: 10px;
+      }
+    
+      /* Réduit la taille du titre pour le téléphone */
+      h1 {
+        font-size: 28px;
+      }
+    
+      /* Agrandit les boutons pour faciliter leur utilisation */
+      button {
+        width: 100%;
+        margin-bottom: 8px;
+      }
+    }
+    
+  </style>
+</head>
+<body>
+  <div>
+    <h1>NEXUS</h1>
+    <p>Bienvenue dans ton centre de contrôle.</p>
+    <button id="demarrer">Démarrer NEXUS</button>
+    <p id="message"></p>
+    <h2>Tableau de bord NEXUS</h2>
+    <h3>Température</h3>
+    <p id="temperature">En attente du capteur...</p>
+    <h3>Pression atmosphérique</h3>
+  <p id="pression">En attente du capteur...</p>
+    <h3>Luminosité</h3>
+  <p id="luminosite">En attente du capteur...</p>
+    <h3>Détection de mouvement</h3>
+  <p id="mouvement">En attente du détecteur...</p>
+    <h3>Distance</h3>
+  <p id="distance">En attente du capteur...</p>
+    <h3>Capteur tactile</h3>
+  <p id="tactile">En attente du capteur...</p>
+    <h2>Commandes des moteurs</h2>
+  <h3>Servomoteur</h3>
+    <label for="angleServo">Angle du servomoteur</label>
+  <input type="range" id="angleServo" min="0" max="180" value="90">
+    <p id="valeurAngle">90°</p>
+    <h3>Moteur pas à pas</h3>
+    <button id="tournerDroite">Tourner à droite</button>
+    <button id="tournerGauche">Tourner à gauche</button>
+    <p id="etatMoteur">Moteur à l'arrêt</p>
+    <button id="arreterMoteur">Arrêter le moteur</button>
+  </div>
+  <script>
+    // ==========================================
+    // NEXUS — CONNEXION BLUETOOTH BLE
+    // ==========================================
+    
+    // Récupération des éléments HTML de l'interface
+    const bouton = document.getElementById("demarrer");
+    const message = document.getElementById("message");
+    
+    const temperature = document.getElementById("temperature");
+    const pression = document.getElementById("pression");
+    const luminosite = document.getElementById("luminosite");
+    const mouvement = document.getElementById("mouvement");
+    const distance = document.getElementById("distance");
+    const tactile = document.getElementById("tactile");
+    
+    const angleServo = document.getElementById("angleServo");
+    const valeurAngle = document.getElementById("valeurAngle");
+    
+    const tournerDroite = document.getElementById("tournerDroite");
+    const tournerGauche = document.getElementById("tournerGauche");
+    const etatMoteur = document.getElementById("etatMoteur");
+    const arreterMoteur = document.getElementById("arreterMoteur");
+    
+    
+    // ==========================================
+    // UUID DES CARACTÉRISTIQUES BLUETOOTH
+    // ==========================================
+    
+    // Chaque UUID permet à l'interface de reconnaître
+    // une caractéristique précise dans le programme Arduino.
+    
+    const UUID = {
+      service: "19B10000-E8F2-537E-4F6C-D104768A1214",
+    
+      // Caractéristiques utilisées pour recevoir les capteurs
+      temperature: "19B10001-E8F2-537E-4F6C-D104768A1214",
+      pression: "19B10002-E8F2-537E-4F6C-D104768A1214",
+      luminosite: "19B10003-E8F2-537E-4F6C-D104768A1214",
+      mouvement: "19B10004-E8F2-537E-4F6C-D104768A1214",
+      distance: "19B10005-E8F2-537E-4F6C-D104768A1214",
+      tactile: "19B10006-E8F2-537E-4F6C-D104768A1214",
+    
+      // Caractéristiques utilisées pour commander les moteurs
+      commandeServo: "19B1000A-E8F2-537E-4F6C-D104768A1214",
+      commandeMoteur: "19B1000B-E8F2-537E-4F6C-D104768A1214"
+    };
+    
+    
+    // ==========================================
+    // VARIABLES DE CONNEXION
+    // ==========================================
+    
+    // Contient l'appareil Arduino une fois connecté
+    let appareilBLE = null;
+    
+    // Stocke les caractéristiques Bluetooth récupérées
+    let caracteristiques = {};
+    
+    // Gère la lecture répétée des capteurs
+    let timerLecture = null;
+    
+    // Empêche plusieurs lectures simultanées
+    let lectureEnCours = false;
+    
+    
+    // ==========================================
+    // CODES DES COMMANDES MOTEUR
+    // ==========================================
+    
+    // Ces caractères sont envoyés à l'Arduino
+    // pour lui demander de faire tourner ou arrêter le moteur.
+    
+    const CODE_MOTEUR_DROITE = "D";
+    const CODE_MOTEUR_GAUCHE = "G";
+    const CODE_MOTEUR_ARRET = "S";
+    
+    
+    // ==========================================
+    // AFFICHAGE DES MESSAGES
+    // ==========================================
+    
+    // Modifie le message affiché dans l'interface
+    function afficherMessage(texte) {
+      message.textContent = texte;
+    }
+    
+    
+    // ==========================================
+    // ENVOI D'UNE VALEUR PAR BLUETOOTH
+    // ==========================================
+    
+    // Envoie des données à une caractéristique BLE
+    async function ecrireValeur(caracteristique, octets) {
+    
+      // Vérifie que la caractéristique existe
+      if (!caracteristique) {
+        throw new Error("Caractéristique Bluetooth indisponible.");
+      }
+    
+      // Utilise la méthode d'écriture compatible avec le navigateur
+      if (typeof caracteristique.writeValueWithResponse === "function") {
+        await caracteristique.writeValueWithResponse(octets);
+      } else {
+        await caracteristique.writeValue(octets);
+      }
+    }
+    
+    
+    // ==========================================
+    // COMMANDE DU MOTEUR PAS À PAS
+    // ==========================================
+    
+    // Envoie une commande au moteur : droite, gauche ou arrêt
+    async function envoyerCommandeMoteur(code) {
+    
+      // Vérifie que NEXUS est connecté
+      if (!appareilBLE || !appareilBLE.gatt.connected) {
+        afficherMessage("Connecte d'abord NEXUS en Bluetooth.");
+        return;
+      }
+    
+      try {
+    
+        // Convertit le caractère en données envoyables par BLE
+        await ecrireValeur(
+          caracteristiques.commandeMoteur,
+          new TextEncoder().encode(code)
+        );
+    
+        // Met à jour le texte selon la commande envoyée
+        if (code === CODE_MOTEUR_DROITE) {
+          etatMoteur.textContent = "Rotation vers la droite";
+        }
+    
+        if (code === CODE_MOTEUR_GAUCHE) {
+          etatMoteur.textContent = "Rotation vers la gauche";
+        }
+    
+        if (code === CODE_MOTEUR_ARRET) {
+          etatMoteur.textContent = "Moteur à l'arrêt";
+        }
+    
+      } catch (erreur) {
+    
+        // Affiche une erreur si l'envoi ne fonctionne pas
+        afficherMessage("Erreur moteur : " + erreur.message);
+      }
+    }
+    
+    
+    // ==========================================
+    // LECTURE DES CAPTEURS
+    // ==========================================
+    
+    // Récupère les dernières mesures envoyées par l'Arduino
+    async function lireCapteurs() {
+    
+      // Ne lit rien si NEXUS est déconnecté
+      // ou si une autre lecture est déjà en cours
+      if (!appareilBLE || !appareilBLE.gatt.connected || lectureEnCours) {
+        return;
+      }
+    
+      lectureEnCours = true;
+    
+      try {
+    
+        // Demande simultanément les six valeurs des capteurs
+        const [t, p, l, m, d, ta] = await Promise.all([
+          caracteristiques.temperature.readValue(),
+          caracteristiques.pression.readValue(),
+          caracteristiques.luminosite.readValue(),
+          caracteristiques.mouvement.readValue(),
+          caracteristiques.distance.readValue(),
+          caracteristiques.tactile.readValue()
+        ]);
+    
+        // Convertit les données Bluetooth en nombres
+        // Les valeurs float sont lues au format little-endian
+        const tempC = t.getFloat32(0, true);
+        const pressionBrute = p.getFloat32(0, true);
+    
+        // Convertit les pascals en hectopascals si nécessaire
+        const pressionHpa =
+          pressionBrute > 2000 ? pressionBrute / 100 : pressionBrute;
+    
+        // Récupère la luminosité sous forme de nombre entier
+        const lumiereBrute = l.getUint16(0, true);
+    
+        // Transforme les valeurs des capteurs numériques en booléens
+        const mouvementDetecte = m.getUint8(0) !== 0;
+        const contact = ta.getUint8(0) !== 0;
+    
+        // Récupère la distance mesurée en centimètres
+        const distanceCm = d.getFloat32(0, true);
+    
+        // Affiche la température
+        temperature.textContent = tempC.toFixed(1) + " °C";
+    
+        // Affiche la pression atmosphérique
+        pression.textContent = pressionHpa.toFixed(1) + " hPa";
+    
+        // Affiche la valeur brute du capteur de luminosité
+        luminosite.textContent = "Valeur du capteur : " + lumiereBrute;
+    
+        // Affiche si un mouvement est détecté
+        mouvement.textContent = mouvementDetecte ?
+          "Mouvement détecté" :
+          "Aucun mouvement détecté";
+    
+        // Affiche la distance mesurée
+        distance.textContent =
+          distanceCm >= 0 ?
+          distanceCm.toFixed(1) + " cm" :
+          "Mesure indisponible";
+    
+        // Affiche si le capteur tactile est activé
+        tactile.textContent = contact ?
+          "Contact détecté" :
+          "Aucun contact détecté";
+    
+      } catch (erreur) {
+    
+        // Affiche un message si la lecture des capteurs échoue
+        console.error("Lecture BLE :", erreur);
+    
+        afficherMessage(
+          "Connecté, mais lecture des capteurs impossible : " +
+          erreur.message
+        );
+    
+      } finally {
+    
+        // Autorise la prochaine lecture
+        lectureEnCours = false;
+      }
+    }
+    
+    
+    // ==========================================
+    // ARRÊT DE LA LECTURE AUTOMATIQUE
+    // ==========================================
+    
+    // Arrête le chronomètre qui actualise les capteurs
+    function arreterLecture() {
+    
+      if (timerLecture !== null) {
+        clearInterval(timerLecture);
+        timerLecture = null;
+      }
+    }
+    
+    
+    // ==========================================
+    // GESTION DE LA DÉCONNEXION
+    // ==========================================
+    
+    // Réagit lorsque le Bluetooth est coupé
+    function gererDeconnexion() {
+    
+      // Arrête la lecture des capteurs
+      arreterLecture();
+    
+      // Vide les caractéristiques enregistrées
+      caracteristiques = {};
+    
+      // Informe l'utilisateur
+      afficherMessage("NEXUS est déconnecté. Appuie pour reconnecter.");
+    
+      // Modifie le texte du bouton
+      bouton.textContent = "Reconnecter NEXUS";
+    }
+    
+    
+    // ==========================================
+    // CONNEXION À NEXUS
+    // ==========================================
+    
+    // Lance la recherche et la connexion Bluetooth
+    async function connecterNEXUS() {
+    
+      // Vérifie que le navigateur prend en charge Web Bluetooth
+      if (!navigator.bluetooth) {
+        afficherMessage(
+          "Bluetooth Web indisponible. Ouvre cette page dans Chrome."
+        );
+        return;
+      }
+    
+      // Vérifie que la page utilise une connexion sécurisée HTTPS
+      if (!window.isSecureContext) {
+        afficherMessage(
+          "La connexion Bluetooth nécessite une adresse HTTPS."
+        );
+        return;
+      }
+    
+      bouton.disabled = true;
+      afficherMessage("Recherche de NEXUS…");
+    
+      try {
+    
+        // Ouvre la fenêtre de sélection des appareils BLE
+        // et recherche uniquement l'appareil appelé NEXUS
+        // Recherche tous les appareils Bluetooth à proximité
+        appareilBLE = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [UUID.service]
+        });
+    
+        // Prépare la détection d'une éventuelle déconnexion
+        appareilBLE.removeEventListener(
+          "gattserverdisconnected",
+          gererDeconnexion
+        );
+    
+        appareilBLE.addEventListener(
+          "gattserverdisconnected",
+          gererDeconnexion
+        );
+    
+        afficherMessage("Connexion à NEXUS…");
+    
+        // Établit la connexion au serveur Bluetooth de l'Arduino
+        const serveur = await appareilBLE.gatt.connect();
+    
+        // Recherche le service Bluetooth principal de NEXUS
+        const service = await serveur.getPrimaryService(UUID.service);
+    
+        // Récupère toutes les caractéristiques nécessaires
+        const [
+          cTemp,
+          cPression,
+          cLumiere,
+          cMouvement,
+          cDistance,
+          cTactile,
+          cServoCmd,
+          cMoteurCmd
+        ] = await Promise.all([
+    
+          service.getCharacteristic(UUID.temperature),
+          service.getCharacteristic(UUID.pression),
+          service.getCharacteristic(UUID.luminosite),
+          service.getCharacteristic(UUID.mouvement),
+          service.getCharacteristic(UUID.distance),
+          service.getCharacteristic(UUID.tactile),
+          service.getCharacteristic(UUID.commandeServo),
+          service.getCharacteristic(UUID.commandeMoteur)
+        ]);
+    
+        // Range les caractéristiques pour pouvoir les utiliser ensuite
+        caracteristiques = {
+          temperature: cTemp,
+          pression: cPression,
+          luminosite: cLumiere,
+          mouvement: cMouvement,
+          distance: cDistance,
+          tactile: cTactile,
+          commandeServo: cServoCmd,
+          commandeMoteur: cMoteurCmd
+        };
+    
+        // Confirme la connexion
+        afficherMessage("NEXUS est connecté en Bluetooth !");
+        bouton.textContent = "NEXUS connecté";
+    
+        // Effectue une première lecture immédiate
+        await lireCapteurs();
+    
+        // Actualise automatiquement les capteurs chaque seconde
+        arreterLecture();
+        timerLecture = setInterval(lireCapteurs, 1000);
+    
+      } catch (erreur) {
+    
+        // Affiche le problème rencontré pendant la connexion
+        console.error("Connexion BLE :", erreur);
+    
+        afficherMessage(
+          "Connexion impossible : " + (erreur.message || erreur)
+        );
+    
+        bouton.textContent = "Réessayer la connexion";
+    
+      } finally {
+    
+        // Réactive le bouton après la tentative
+        bouton.disabled = false;
+      }
+    }
+    
+    
+    // ==========================================
+    // BOUTON DE DÉMARRAGE
+    // ==========================================
+    
+    // Lance la connexion quand on clique sur Démarrer NEXUS
+    bouton.addEventListener("click", connecterNEXUS);
+    
+    
+    // ==========================================
+    // COMMANDE DU SERVOMOTEUR
+    // ==========================================
+    
+    // Affiche en direct l'angle sélectionné sur le curseur
+    angleServo.addEventListener("input", function() {
+    
+      valeurAngle.textContent = angleServo.value + "°";
+    });
+    
+    
+    // Envoie l'angle à l'Arduino lorsque l'utilisateur relâche le curseur
+    angleServo.addEventListener("change", async function() {
+    
+      // Vérifie que NEXUS est connecté
+      if (!appareilBLE || !appareilBLE.gatt.connected) {
+        afficherMessage("Connecte d'abord NEXUS en Bluetooth.");
+        return;
+      }
+    
+      try {
+    
+        // Convertit l'angle en nombre entier
+        const angle = Number.parseInt(angleServo.value, 10);
+    
+        // Envoie l'angle sous forme d'un octet
+        await ecrireValeur(
+          caracteristiques.commandeServo,
+          new Uint8Array([angle])
+        );
+    
+        afficherMessage("Angle du servomoteur envoyé : " + angle + "°");
+    
+      } catch (erreur) {
+    
+        // Signale une erreur d'envoi au servomoteur
+        afficherMessage(
+          "Commande servo non envoyée : " + erreur.message
+        );
+      }
+    });
+    
+    
+    // ==========================================
+    // BOUTONS DU MOTEUR PAS À PAS
+    // ==========================================
+    
+    // Demande au moteur de tourner à droite
+    tournerDroite.addEventListener("click", function() {
+      envoyerCommandeMoteur(CODE_MOTEUR_DROITE);
+    });
+    
+    // Demande au moteur de tourner à gauche
+    tournerGauche.addEventListener("click", function() {
+      envoyerCommandeMoteur(CODE_MOTEUR_GAUCHE);
+    });
+    
+    // Demande l'arrêt du moteur
+    arreterMoteur.addEventListener("click", function() {
+      envoyerCommandeMoteur(CODE_MOTEUR_ARRET);
+    });
+    
+  </script>
+</body>
+</html>
